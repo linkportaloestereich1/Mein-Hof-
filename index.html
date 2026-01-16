@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mein Hof </title>
+<style>
+  body {
+    margin: 0; font-family: Arial, sans-serif; background: #f9f9f9; color: #222;
+  }
+  header {
+    background: #2f6b3c; color: white; padding: 15px 25px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header button {
+    cursor: pointer; padding: 8px 15px; background: white; border: none; border-radius: 4px;
+    color: #2f6b3c; font-weight: bold;
+  }
+  main {
+    max-width: 1100px; margin: 20px auto; padding: 0 15px;
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(280px,1fr)); gap: 20px;
+  }
+  .card {
+    background: white; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    cursor: pointer; overflow: hidden;
+    position: relative; /* für Löschbutton */
+  }
+  .card img {
+    width: 100%; height: 180px; object-fit: cover;
+  }
+  .card-body {
+    padding: 15px;
+  }
+  .price {
+    color: #2f6b3c; font-weight: bold; margin: 5px 0;
+  }
+  .deleteBtn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #c0392b;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 5px 8px;
+    cursor: pointer;
+    z-index: 10;
+  }
+  /* Modal */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; justify-content: center; align-items: center; z-index: 20;
+  }
+  .modal.active {
+    display: flex;
+  }
+  .modal-box {
+    background: white; border-radius: 8px; padding: 20px; width: 100%; max-width: 480px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  input, textarea {
+    width: 100%; margin: 10px 0; padding: 8px; border: 1px solid #ccc; border-radius: 4px;
+    font-size: 14px;
+  }
+  /* Detail view */
+  #detailView {
+    background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  #detailView h2 {
+    margin-top: 0;
+    color: #2f6b3c;
+  }
+  #gallery {
+    margin-top: 10px;
+    display: flex;
+    overflow-x: auto;
+  }
+  #gallery img {
+    height: 100px;
+    margin-right: 10px;
+    cursor: pointer;
+    border-radius: 5px;
+    border: 2px solid transparent;
+    flex-shrink: 0;
+  }
+  #gallery img.active {
+    border-color: #2f6b3c;
+  }
+  #mainImage {
+    width: 100%;
+    height: 300px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #eee;
+  }
+  #backBtn {
+    margin-top: 15px;
+    background: #2f6b3c; color: white; border: none; padding: 8px 15px;
+    cursor: pointer; border-radius: 4px;
+  }
+  button {
+    cursor: pointer;
+  }
+  #addBtn, #logoutBtn {
+    display: none;
+    margin-left: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾Mein Hof</h1>
+  <div>
+    <button id="loginBtn">Anmelden</button>
+    <button id="addBtn">+ Inserat</button>
+    <button id="logoutBtn">Abmelden</button>
+  </div>
+</header>
+
+<main>
+  <section id="listView">
+    <h2>Aktuelle Angebote</h2>
+    <div id="list" class="grid"></div>
+  </section>
+
+  <section id="detailView" style="display:none;">
+    <h2 id="detailTitle"></h2>
+    <img id="mainImage" src="" alt="Bild" />
+    <div id="gallery"></div>
+    <p><strong>Preis:</strong> <span id="detailPrice"></span> €</p>
+    <p><strong>Abholung:</strong> <span id="detailPlace"></span></p>
+    <p><strong>Beschreibung:</strong></p>
+    <p id="detailDesc"></p>
+    <p><strong>Kontakt:</strong> <span id="detailContact"></span></p>
+    <button id="backBtn">Zurück zur Übersicht</button>
+  </section>
+</main>
+
+<!-- LOGIN MODAL -->
+<div id="loginModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="modal-box">
+    <h3 id="loginTitle">Anmelden</h3>
+    <input id="userName" placeholder="Name" aria-label="Name" />
+    <input id="userContact" placeholder="Telefon / WhatsApp / Email" aria-label="Kontakt" />
+    <button id="saveLogin">Speichern</button>
+    <button id="cancelLogin">Abbrechen</button>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div id="addModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+  <div class="modal-box">
+    <h3 id="addTitle">Inserat erstellen</h3>
+    <input id="title" placeholder="Maschine / Fahrzeug" aria-label="Titel" />
+    <input id="price" placeholder="Preis (€)" aria-label="Preis" />
+    <input id="place" placeholder="Abholung Ort" aria-label="Abholort" />
+    <textarea id="desc" placeholder="Beschreibung" aria-label="Beschreibung"></textarea>
+    <input id="images" type="file" multiple accept="image/*" aria-label="Bilder hochladen" />
+    <button id="saveItem">Veröffentlichen</button>
+    <button id="cancelAdd">Abbrechen</button>
+  </div>
+</div>
+
+<script>
+  let user = JSON.parse(localStorage.getItem("user"));
+  let items = JSON.parse(localStorage.getItem("items") || "[]");
+
+  const loginBtn = document.getElementById("loginBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const addBtn = document.getElementById("addBtn");
+
+  const loginModal = document.getElementById("loginModal");
+  const addModal = document.getElementById("addModal");
+
+  const listView = document.getElementById("listView");
+  const detailView = document.getElementById("detailView");
+
+  const list = document.getElementById("list");
+
+  const userName = document.getElementById("userName");
+  const userContact = document.getElementById("userContact");
+
+  const titleInput = document.getElementById("title");
+  const priceInput = document.getElementById("price");
+  const placeInput = document.getElementById("place");
+  const descInput = document.getElementById("desc");
+  const imagesInput = document.getElementById("images");
+
+  const detailTitle = document.getElementById("detailTitle");
+  const detailPrice = document.getElementById("detailPrice");
+  const detailPlace = document.getElementById("detailPlace");
+  const detailDesc = document.getElementById("detailDesc");
+  const detailContact = document.getElementById("detailContact");
+  const mainImage = document.getElementById("mainImage");
+  const gallery = document.getElementById("gallery");
+  const backBtn = document.getElementById("backBtn");
+
+  loginBtn.addEventListener("click", () => { loginModal.classList.add("active"); });
+  logoutBtn.addEventListener("click", logout);
+  addBtn.addEventListener("click", () => { addModal.classList.add("active"); });
+
+  document.getElementById("cancelLogin").addEventListener("click", () => {
+    loginModal.classList.remove("active");
+  });
+
+  document.getElementById("cancelAdd").addEventListener("click", () => {
+    addModal.classList.remove("active");
+  });
+
+  document.getElementById("saveLogin").addEventListener("click", () => {
+    if (!userName.value.trim()) {
+      alert("Bitte Namen eingeben");
+      return;
+    }
+    user = {
+      name: userName.value.trim(),
+      contact: userContact.value.trim()
+    };
+    localStorage.setItem("user", JSON.stringify(user));
+    loginModal.classList.remove("active");
+    init();
+  });
+
+  document.getElementById("saveItem").addEventListener("click", () => {
+    if (!titleInput.value.trim()) {
+      alert("Bitte Titel eingeben");
+      return;
+    }
+    if (!priceInput.value.trim() || isNaN(priceInput.value.trim())) {
+      alert("Bitte gültigen Preis eingeben");
+      return;
+    }
+    if (!placeInput.value.trim()) {
+      alert("Bitte Abholort eingeben");
+      return;
+    }
+    if (!descInput.value.trim()) {
+      alert("Bitte Beschreibung eingeben");
+      return;
+    }
+    const files = imagesInput.files;
+    if (files.length === 0) {
+      alert("Bitte mindestens ein Bild auswählen");
+      return;
+    }
+
+    // Bilder in Base64 lesen
+    const readers = [...files].map(file => new Promise(res => {
+      const reader = new FileReader();
+      reader.onload = e => res(e.target.result);
+      reader.readAsDataURL(file);
+    }));
+
+    Promise.all(readers).then(imagesBase64 => {
+      const newItem = {
+        id: Date.now(),
+        title: titleInput.value.trim(),
+        price: priceInput.value.trim(),
+        place: placeInput.value.trim(),
+        desc: descInput.value.trim(),
+        images: imagesBase64,
+        owner: user.name,
+        contact: user.contact
+      };
+      items.unshift(newItem);
+      localStorage.setItem("items", JSON.stringify(items));
+      addModal.classList.remove("active");
+      clearAddForm();
+      renderList();
+      showList();
+    });
+  });
+
+  backBtn.addEventListener("click", () => {
+    showList();
+  });
+
+  function clearAddForm() {
+    titleInput.value = "";
+    priceInput.value = "";
+    placeInput.value = "";
+    descInput.value = "";
+    imagesInput.value = "";
+  }
+
+  function init() {
+    if (user) {
+      loginBtn.style.display = "none";
+      logoutBtn.style.display = "inline-block";
+      addBtn.style.display = "inline-block";
+    } else {
+      loginBtn.style.display = "inline-block";
+      logoutBtn.style.display = "none";
+      addBtn.style.display = "none";
+    }
+    renderList();
+    showList();
+  }
+
+  function renderList() {
+    list.innerHTML = "";
+    if (items.length === 0) {
+      list.innerHTML = "<p>Keine Angebote vorhanden.</p>";
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <img src="${item.images[0]}" alt="${item.title}" />
+        <div class="card-body">
+          <h4>${item.title}</h4>
+          <div class="price">${item.price} €</div>
+          <p>${item.desc.substring(0, 60)}${item.desc.length > 60 ? "..." : ""}</p>
+          <p><b>Ort:</b> ${item.place}</p>
+          <p><b>Kontakt:</b> ${item.contact}</p>
+        </div>
+        ${
+          user && user.name === item.owner
+            ? `<button class="deleteBtn" data-id="${item.id}">Löschen</button>`
+            : ""
+        }
+      `;
+      card.onclick = () => showDetail(item.id);
+      list.appendChild(card);
+    });
+
+    addDeleteListeners();
+  }
+
+  function addDeleteListeners() {
+    const deleteButtons = document.querySelectorAll(".deleteBtn");
+    deleteButtons.forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const id = Number(btn.getAttribute("data-id"));
+        if (confirm("Willst du dieses Inserat wirklich löschen?")) {
+          items = items.filter(i => i.id !== id);
+          localStorage.setItem("items", JSON.stringify(items));
+          renderList();
+          addDeleteListeners();
+        }
+      };
+    });
+  }
+
+  function showDetail(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+
+    detailTitle.textContent = item.title;
+    detailPrice.textContent = item.price;
+    detailPlace.textContent = item.place;
+    detailDesc.textContent = item.desc;
+    detailContact.textContent = item.contact;
+
+    mainImage.src = item.images[0];
+    mainImage.alt = item.title;
+
+    gallery.innerHTML = "";
+    item.images.forEach((img, idx) => {
+      const thumb = document.createElement("img");
+      thumb.src = img;
+      if (idx === 0) thumb.classList.add("active");
+      thumb.onclick = () => {
+        mainImage.src = img;
+        document.querySelectorAll("#gallery img").forEach(i => i.classList.remove("active"));
+        thumb.classList.add("active");
+      };
+      gallery.appendChild(thumb);
+    });
+
+    listView.style.display = "none";
+    detailView.style.display = "block";
+  }
+
+  function showList() {
+    detailView.style.display = "none";
+    listView.style.display = "block";
+  }
+
+  function logout() {
+    user = null;
+    localStorage.removeItem("user");
+    init();
+  }
+
+  init();
+</script>
+
+</body>
+</html>
